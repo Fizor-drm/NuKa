@@ -269,11 +269,16 @@ function chooseLanguage(code: string): void {
     return;
   }
   const revision = ++targetRevision;
-  targetSaveError = null;
   // 選び直した順に保存する。古いリクエストで最後の選択を上書きしない。
-  targetSave = targetSave.then(() => ipc.setFloatingTargetLang(code)).catch((error) => {
+  targetSave = targetSave.then(async () => {
+    let saveError: string | null = null;
+    try {
+      await ipc.setFloatingTargetLang(code);
+    } catch (error) {
+      saveError = describeError(error);
+    }
     if (revision === targetRevision) {
-      targetSaveError = describeError(error);
+      targetSaveError = saveError;
       render();
     }
   });
@@ -376,9 +381,8 @@ async function refreshSettings(): Promise<void> {
     const settings = await ipc.getSettings();
     if (capture !== captureSeq) return;
     const code = settings.floating_window.target_lang;
-    if (revision === targetRevision && languageByCode(code) !== undefined) {
+    if (revision === targetRevision && targetSaveError === null && languageByCode(code) !== undefined) {
       state.targetLang = code;
-      targetSaveError = null;
     }
     if (isThemeSetting(settings.theme)) {
       applyTheme(settings.theme);
