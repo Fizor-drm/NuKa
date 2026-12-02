@@ -648,6 +648,12 @@
                 </svg>
                 <span data-i18n="settings.floating.heading">フローティングウィンドウ</span>
               </button>
+              <button type="button" class="settings-nav-item" data-section="browser">
+                <svg class="icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true" focusable="false">
+                  <rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 9h18M7 6.5h2" />
+                </svg>
+                <span data-i18n="browser.heading">ページ翻訳</span>
+              </button>
               <button type="button" class="settings-nav-item" data-section="background">
                 <svg class="icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
                   <rect x="3" y="4" width="18" height="12" rx="2" />
@@ -856,6 +862,17 @@
                 <p class="settings-muted" data-i18n="settings.floating.adminNote">
                   管理者権限で実行されているアプリの上では、選択テキストを取得できません。
                 </p>
+              </section>
+
+              <section class="settings-section settings-card" data-panel="browser" aria-labelledby="browser-heading" hidden>
+                <div class="settings-section-head">
+                  <h2 class="settings-heading" id="browser-heading" data-i18n="browser.heading">ページ翻訳</h2>
+                </div>
+                <p class="settings-note" data-i18n="browser.install">Chrome または Edge の拡張機能管理画面で「デベロッパー モード」を有効にし、「パッケージ化されていない拡張機能を読み込む」から下のフォルダーを選んでください。</p>
+                <div class="settings-actions">
+                  <button class="secondary-button" type="button" id="open-extension-folder" data-i18n="browser.folder">拡張機能のフォルダーを開く</button>
+                </div>
+                <p class="settings-muted" data-i18n="browser.usage">NuKa を起動したまま、読みたいページでブラウザの NuKa 拡張機能を開き、訳先を選んで翻訳します。</p>
               </section>
 
               <section

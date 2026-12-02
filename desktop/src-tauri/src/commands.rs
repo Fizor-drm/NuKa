@@ -64,6 +64,8 @@ const MAX_SSE_LINE_BYTES: usize = 256 * 1024;
 const MAX_TRANSLATION_BYTES: usize = 1024 * 1024;
 /// エラー応答の本文から読む先頭バイト数。
 const MAX_ERROR_BODY_BYTES: usize = 4 * 1024;
+pub(crate) const BROWSER_ORIGIN: &str = "browser";
+const PAGE_ENGINE_IDLE: Duration = Duration::from_secs(10);
 
 #[derive(Clone, Debug, Deserialize)]
 pub struct TranslateRequest {
@@ -182,11 +184,13 @@ impl JobManager {
         }
     }
 
-    fn finish(&self, job_id: u32) {
+    fn finish(&self, job_id: u32) -> bool {
         let mut current = self.lock();
         if current.as_ref().is_some_and(|control| control.id == job_id) {
             *current = None;
+            return true;
         }
+        false
     }
 
     /// 進行中のジョブの jobId。無ければ `None`。
@@ -815,11 +819,20 @@ fn apply_reconcile_plan(
 /// 時の再同期に委ねる。古い Restart/Stop が新しいジョブを巻き込まないための
 /// 直列化 (H1)。
 pub(crate) fn sync_engines_now(app: &AppHandle) {
+    schedule_engine_sync(app, Duration::ZERO, None);
+}
+
+fn schedule_engine_sync(app: &AppHandle, delay: Duration, finished_job: Option<u32>) {
     let Some(state) = app.try_state::<AppState>() else {
         return;
     };
     let ticket = {
         let mut control = state.engine_control.lock();
+        // Finish and reserve cleanup under the same lock as admission, so an
+        // older request cannot replace its successor's idle timeout.
+        if finished_job.is_some_and(|id| !state.jobs.finish(id)) {
+            return;
+        }
         // 終了処理が始まっていたら、新しい同期予約は作らない。
         if !control.may_start() {
             return;
@@ -828,6 +841,9 @@ pub(crate) fn sync_engines_now(app: &AppHandle) {
     };
     let app_handle = app.clone();
     tauri::async_runtime::spawn(async move {
+        if !delay.is_zero() {
+            tokio::time::sleep(delay).await;
+        }
         let Some(state) = app_handle.try_state::<AppState>() else {
             return;
         };
@@ -974,26 +990,10 @@ pub fn translate(
     webview: tauri::WebviewWindow,
     mut req: TranslateRequest,
 ) -> u32 {
-    let origin = webview.label().to_string();
-    let requested = EngineRole::from_label(&origin);
-    // ここからジョブ開始まで、エンジンの停止/再起動の予約は実行できない。
-    let (job_id, cancel, superseded, engine, settings) = {
+    let origin = webview.label();
+    let (job, engine, superseded) = {
         let mut control = state.engine_control.lock();
-        // 予約済みの停止/再起動より、このジョブの受け付けを優先する。
-        control.sync.invalidate();
-        let settings = state.settings.get();
-        let role =
-            crate::engine::serving_role(requested, &settings, &crate::engine::exe_directory());
-        // 前のジョブを先に中止にしてから、エンジンをこのジョブのモデルへ揃える。
-        let (job_id, cancel, superseded) = state.jobs.begin(&origin);
-        prepare_engine_for_job(&app, &state, role, &settings, &control);
-        (
-            job_id,
-            cancel,
-            superseded,
-            state.engine_for(role).clone(),
-            settings,
-        )
+        begin_translation_job(&app, &state, origin, &mut control)
     };
     if let Some(superseded) = superseded {
         if let Err(error) = app.emit(
@@ -1003,26 +1003,109 @@ pub fn translate(
             eprintln!("translation:superseded を送れません: {error}");
         }
     }
-    if requested == EngineRole::Floating {
-        req.glossary = matching_glossary(&req.text, &settings.glossary);
+    if origin == floating::FLOATING_LABEL {
+        req.glossary = matching_glossary(&req.text, &job.settings.glossary);
     }
-    let jobs = state.jobs.clone();
+    let job_id = job.job_id;
     tauri::async_runtime::spawn(async move {
-        run_translation(
-            app,
-            engine,
-            jobs,
-            TranslationJob {
-                settings,
-                origin,
-                job_id,
-                cancel,
-            },
-            req,
-        )
-        .await;
+        run_translation(app, engine, job, req).await;
     });
     job_id
+}
+
+fn begin_translation_job(
+    app: &AppHandle,
+    state: &AppState,
+    origin: &str,
+    control: &mut EngineControlInner,
+) -> (TranslationJob, Engine, Option<u32>) {
+    control.sync.invalidate();
+    let settings = state.settings.get();
+    let requested = EngineRole::from_label(origin);
+    let role = crate::engine::serving_role(requested, &settings, &crate::engine::exe_directory());
+    let (job_id, cancel, superseded) = state.jobs.begin(origin);
+    prepare_engine_for_job(app, state, role, &settings, control);
+    let job = TranslationJob {
+        settings,
+        origin: origin.to_owned(),
+        job_id,
+        cancel,
+    };
+    (job, state.engine_for(role).clone(), superseded)
+}
+
+/// Dropping a disconnected HTTP request also releases its job slot.
+struct PageJobGuard<'a> {
+    app: &'a AppHandle,
+    job_id: u32,
+    idle_delay: Duration,
+}
+
+impl Drop for PageJobGuard<'_> {
+    fn drop(&mut self) {
+        schedule_engine_sync(self.app, self.idle_delay, Some(self.job_id));
+    }
+}
+
+pub async fn translate_page_text(
+    app: &AppHandle,
+    text: String,
+    target_lang: String,
+) -> Result<String, String> {
+    if text.trim().is_empty() {
+        return Err(PromptError::EmptyText.to_string());
+    }
+    if !prompt::is_supported_language(&target_lang) {
+        return Err(PromptError::UnsupportedTarget(target_lang).to_string());
+    }
+    let state = app.state::<AppState>();
+    let (job, engine, _) = {
+        let mut control = state.engine_control.lock();
+        if !control.may_start() {
+            return Err("NuKa is shutting down.".to_string());
+        }
+        if state.jobs.has_active_job() {
+            return Err("NuKa is translating another request. Try again when it finishes.".into());
+        }
+        begin_translation_job(app, &state, BROWSER_ORIGIN, &mut control)
+    };
+    let mut guard = PageJobGuard {
+        app,
+        job_id: job.job_id,
+        idle_delay: Duration::ZERO,
+    };
+    let req = TranslateRequest {
+        glossary: matching_glossary(&text, &job.settings.glossary),
+        text,
+        target_lang,
+        source_lang: None,
+        form: None,
+        context: None,
+    };
+    // A foreground job can arrive while llama-server is still preparing the first token.
+    // Drop the HTTP stream promptly even when the server hasn't sent any bytes.
+    let cancelled = async {
+        while !is_cancelled(&job.cancel) {
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+    };
+    let outcome = tokio::select! {
+        biased;
+        () = cancelled => Ok(None),
+        result = execute_translation(app, &engine, &job, &req) => result,
+    };
+    if is_cancelled(&job.cancel) {
+        return Err("Page translation was interrupted by another NuKa translation.".into());
+    }
+    match outcome {
+        Ok(Some(success)) => {
+            // Allow the next page segment to reuse a hidden, on-demand main engine.
+            guard.idle_delay = PAGE_ENGINE_IDLE;
+            Ok(success.text)
+        }
+        Ok(None) => Err("Page translation was cancelled.".into()),
+        Err(error) => Err(error.message),
+    }
 }
 
 fn matching_glossary(text: &str, glossary: &[GlossaryPair]) -> Vec<GlossaryPair> {
@@ -1187,11 +1270,14 @@ pub fn hide_floating(app: AppHandle, origin: Option<String>) {
     floating::hide(&app, origin.as_deref().unwrap_or("unknown"));
 }
 
-/// メイン画面の訳先言語をフローティングウィンドウへ知らせる。
-/// フローティングの初期訳先に使うだけで、保存はしない。
+/// フローティングウィンドウで選んだ訳先言語を保存する。
 #[tauri::command]
-pub fn set_main_target_lang(state: State<'_, AppState>, code: String) {
-    state.floating.set_target_lang(&code);
+pub fn set_floating_target_lang(state: State<'_, AppState>, code: String) -> Result<(), String> {
+    state.settings.update(|settings| {
+        settings.floating_window.target_lang = code;
+        Ok(())
+    })?;
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -1434,35 +1520,12 @@ struct TranslationJob {
 async fn run_translation(
     app: AppHandle,
     engine: Engine,
-    jobs: JobManager,
     job: TranslationJob,
     req: TranslateRequest,
 ) {
-    let TranslationJob {
-        settings,
-        origin,
-        job_id,
-        cancel,
-    } = job;
-    // 受付時に制御ロック下で起動予約まで確定している。ここでは起動せず、待つだけ
-    // (取消済み J1 が制御ロック外で新しい起動を奪うのを防ぐ: Medium 1)。
-    // 停止・異常終了からの復旧だけは、job id・取消・希望モデルを再検証してから
-    // 共通の予約経路で起こす。
-    let ready = wait_for_job_engine(&app, &engine, &settings, &origin, job_id, &cancel).await;
-    let outcome = match ready {
-        // 待機中に閉じられた。翻訳は始めない (done も error も流さない)。
-        EngineReady::Cancelled => {
-            jobs.finish(job_id);
-            // 中止も「ジョブ終了」。常駐 OFF / モデル変更の再同期を行う。
-            sync_engines_now(&app);
-            return;
-        }
-        EngineReady::Ready(port) => {
-            translate_job(&app, &engine, Some(port), job_id, &cancel, &req).await
-        }
-        EngineReady::Unavailable => translate_job(&app, &engine, None, job_id, &cancel, &req).await,
-    };
-    jobs.finish(job_id);
+    let job_id = job.job_id;
+    let outcome = execute_translation(&app, &engine, &job, &req).await;
+    schedule_engine_sync(&app, Duration::ZERO, Some(job_id));
 
     match outcome {
         Ok(Some(success)) => {
@@ -1478,7 +1541,7 @@ async fn run_translation(
         // 中止された。done も error も流さない (呼んだ側が知っている)。
         Ok(None) => {}
         Err(error) => {
-            if !is_cancelled(&cancel) {
+            if !is_cancelled(&job.cancel) {
                 let event = ErrorEvent {
                     job_id,
                     message: error.message,
@@ -1490,10 +1553,30 @@ async fn run_translation(
             }
         }
     }
+}
 
-    // ジョブ中に常駐 OFF・モデル変更が起きた場合、ここで最新ポリシーへ移行する
-    // (hide 待ちにしない)。成功・失敗・取消のどの終了経路でも同じ。
-    sync_engines_now(&app);
+async fn execute_translation(
+    app: &AppHandle,
+    engine: &Engine,
+    job: &TranslationJob,
+    req: &TranslateRequest,
+) -> Result<Option<JobSuccess>, JobError> {
+    let ready = wait_for_job_engine(
+        app,
+        engine,
+        &job.settings,
+        &job.origin,
+        job.job_id,
+        &job.cancel,
+    )
+    .await;
+    let port = match ready {
+        EngineReady::Ready(port) => Some(port),
+        EngineReady::Unavailable => None,
+        EngineReady::Cancelled => return Ok(None),
+    };
+    let events = (job.origin != BROWSER_ORIGIN).then_some(app);
+    translate_job(events, engine, port, job.job_id, &job.cancel, req).await
 }
 
 /// 受付済みジョブのエンジン準備。
@@ -1625,7 +1708,7 @@ fn truncate_chars(value: &str, limit: usize) -> &str {
 }
 
 async fn translate_job(
-    app: &AppHandle,
+    events: Option<&AppHandle>,
     engine: &Engine,
     port: Option<u16>,
     job_id: u32,
@@ -1664,15 +1747,21 @@ async fn translate_job(
     };
 
     let total = chunks.len();
-    emit(
-        app,
-        "translation:progress",
-        ProgressEvent {
-            job_id,
-            done: 0,
-            total,
-        },
-    )?;
+    let emit_progress = |done| {
+        if let Some(app) = events {
+            app.emit(
+                "translation:progress",
+                ProgressEvent {
+                    job_id,
+                    done,
+                    total,
+                },
+            )
+            .map_err(|error| format!("translation:progress を送れません: {error}"))?;
+        }
+        Ok::<(), String>(())
+    };
+    emit_progress(0)?;
 
     let mut history: Vec<HistoryPair> = Vec::new();
     let mut parts: Vec<String> = Vec::with_capacity(total);
@@ -1698,6 +1787,7 @@ async fn translate_job(
         let mut emitted = String::new();
         let mut separator_pending = !separator.is_empty();
         let outcome = stream_completion(engine.http(), port, &built, cancel, |raw| {
+            let Some(app) = events else { return };
             let visible = prompt::clean_translation(raw);
             if let Some(delta) =
                 take_visible_delta(&visible, &emitted, separator, &mut separator_pending)
@@ -1731,27 +1821,11 @@ async fn translate_job(
         }
         tokens = chunk_tokens.or(tokens);
 
-        emit(
-            app,
-            "translation:progress",
-            ProgressEvent {
-                job_id,
-                done: index + 1,
-                total,
-            },
-        )?;
+        emit_progress(index + 1)?;
     }
 
     let text = prompt::join_translations(&parts, &req.target_lang);
     Ok(Some(JobSuccess { text, tokens }))
-}
-
-fn emit<T>(app: &AppHandle, event: &str, payload: T) -> Result<(), String>
-where
-    T: Serialize + Clone,
-{
-    app.emit(event, payload)
-        .map_err(|error| format!("{event} を送れません: {error}"))
 }
 
 fn is_cancelled(cancel: &AtomicBool) -> bool {
@@ -2199,10 +2273,13 @@ mod tests {
         // 古い jobId の中止要求は新しいジョブに効かない。
         jobs.cancel(first);
         assert!(!second_cancel.load(Ordering::SeqCst));
+        // A dropped browser request must leave its foreground successor registered.
+        assert!(!jobs.finish(first));
+        assert_eq!(jobs.current_job_id(), Some(second));
         jobs.cancel(second);
         assert!(second_cancel.load(Ordering::SeqCst));
 
-        jobs.finish(second);
+        assert!(jobs.finish(second));
         assert!(jobs.lock().is_none());
     }
 

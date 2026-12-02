@@ -113,11 +113,9 @@ const CURSOR_OFFSET: i32 = 16;
 /// `floating:capture` のペイロード。
 ///
 /// `text` が `null` のときは「選択テキストが取れなかった」を意味する。
-/// フィールド名はフロントエンドの契約どおり snake_case の `target_lang`。
 #[derive(Clone, Debug, Serialize)]
 struct CaptureEvent {
     text: Option<String>,
-    target_lang: String,
     /// この翻訳を実際に処理するエンジンの役割 ("main" / "floating")。
     ///
     /// 解決モデルがメイン用と同一ならメイン用を共有するため、フローティング
@@ -158,8 +156,6 @@ macro_rules! debug_log {
 /// フローティングウィンドウ関連の共有状態。
 #[derive(Clone)]
 pub struct FloatingState {
-    /// メイン画面の訳先言語。フローティングの初期訳先として使う。
-    target_lang: Arc<Mutex<String>>,
     /// いま登録しているショートカット。解除・再登録のために覚えておく。
     registered: Arc<Mutex<Option<Shortcut>>>,
     /// 選択テキスト取得の多重実行を防ぐ (キー押しっぱなしの自動リピート対策)。
@@ -183,7 +179,6 @@ pub struct FloatingState {
 impl Default for FloatingState {
     fn default() -> Self {
         Self {
-            target_lang: Arc::new(Mutex::new("ja".to_string())),
             registered: Arc::new(Mutex::new(None)),
             capture_busy: Arc::new(AtomicBool::new(false)),
             shown_at: Arc::new(Mutex::new(None)),
@@ -200,25 +195,6 @@ impl Default for FloatingState {
 impl FloatingState {
     pub fn new() -> Self {
         Self::default()
-    }
-
-    pub fn target_lang(&self) -> String {
-        self.lock_target().clone()
-    }
-
-    /// メイン画面から報告された訳先言語を覚える。空・長すぎる・記号入りは無視する。
-    pub fn set_target_lang(&self, code: &str) {
-        let code = code.trim();
-        if code.is_empty() || code.len() > 16 {
-            return;
-        }
-        if !code
-            .chars()
-            .all(|character| character.is_ascii_alphanumeric() || character == '-')
-        {
-            return;
-        }
-        *self.lock_target() = code.to_string();
     }
 
     fn begin_capture(&self) -> bool {
@@ -323,12 +299,6 @@ impl FloatingState {
         });
         *last = Some(now);
         allowed
-    }
-
-    fn lock_target(&self) -> MutexGuard<'_, String> {
-        self.target_lang
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
     fn lock_registered(&self) -> MutexGuard<'_, Option<Shortcut>> {
@@ -1117,9 +1087,12 @@ fn hide_main_to_tray(app: &AppHandle) {
     let target =
         crate::engine::resident_target(&settings, &crate::engine::exe_directory()).map(|t| t.role);
     let (keep_main, keep_floating) = decide_hidden_engines(target);
-    if keep_main {
-        // 共有モデルの常駐: フローティング翻訳を担う 1 本を維持する。
-        debug_log!("main engine kept (resident with shared model)");
+    if keep_main
+        || state
+            .jobs
+            .has_running_job_from_origin(crate::commands::BROWSER_ORIGIN)
+    {
+        debug_log!("main engine kept (resident or translating a browser page)");
     } else {
         state.engine.kill_now();
         debug_log!("main engine stopped (background: VRAM を解放)");
@@ -1387,7 +1360,6 @@ fn capture_and_show(app: &AppHandle, trigger_started: Instant, hotkey_vk: Option
     );
     let payload = CaptureEvent {
         text: selected,
-        target_lang: state.floating.target_lang(),
         engine_role,
     };
 
@@ -2009,21 +1981,6 @@ mod tests {
             clamp_size_to_work_area(1200, 900, work_area(0, 0, 0, 0)),
             (1, 1)
         );
-    }
-
-    #[test]
-    fn target_language_accepts_only_reasonable_codes() {
-        let state = FloatingState::new();
-        assert_eq!(state.target_lang(), "ja");
-        state.set_target_lang("zh-hant");
-        assert_eq!(state.target_lang(), "zh-hant");
-        state.set_target_lang("  en  ");
-        assert_eq!(state.target_lang(), "en");
-        // 不正な値は無視して直前の値を保つ。
-        state.set_target_lang("");
-        state.set_target_lang("../../evil");
-        state.set_target_lang("abcdefghijklmnopqrstuvwxyz");
-        assert_eq!(state.target_lang(), "en");
     }
 
     #[test]

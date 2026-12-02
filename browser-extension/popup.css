@@ -1,0 +1,35 @@
+:root {
+  color-scheme: light dark;
+  font: 14px/1.5 "Segoe UI", "Yu Gothic UI", Meiryo, system-ui, sans-serif;
+  --surface: #fff;
+  --ink: #17181a;
+  --muted: #585860;
+  --border: #c8c8c4;
+  --accent: #9e2b25;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --surface: #1e1e20; --ink: #ececea; --muted: #bbbabe; --border: #59595d; --accent: #ac332e; }
+}
+* { box-sizing: border-box; }
+body { width: 302px; padding: 16px; margin: 0; color: var(--ink); background: var(--surface); }
+header, .actions { display: flex; align-items: center; gap: 8px; }
+h1 { margin: 0; font-size: 17px; font-weight: 600; }
+label { display: block; margin: 16px 0 4px; }
+select, button {
+  min-height: 36px;
+  padding: 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  font: inherit;
+  color: var(--ink);
+  background: var(--surface);
+}
+select { width: 100%; }
+.actions { margin-top: 12px; }
+button { cursor: pointer; }
+#translate { flex: 1; color: white; background: var(--accent); border-color: var(--accent); }
+button:disabled { opacity: 0.5; cursor: default; }
+button:focus-visible, select:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+#translate:focus-visible { outline-color: var(--ink); }
+#status { margin: 12px 0 0; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+#status:empty { display: none; }

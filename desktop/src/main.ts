@@ -299,12 +299,13 @@ const backgroundResidentNoteEl = byId<HTMLParagraphElement>("background-resident
 const backgroundDisabledNoteEl = byId<HTMLParagraphElement>("background-disabled-note");
 const backgroundErrorEl = byId<HTMLParagraphElement>("background-error");
 
-type SettingsSection = "runtime" | "language" | "floating" | "background" | "update" | "models";
+type SettingsSection = "runtime" | "language" | "floating" | "browser" | "background" | "update" | "models";
 
 const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   "runtime",
   "language",
   "floating",
+  "browser",
   "background",
   "update",
   "models",
@@ -337,7 +338,7 @@ const uiLanguageInputs = Array.from(
   document.querySelectorAll<HTMLInputElement>('input[name="ui-language"]'),
 );
 
-const APP_VERSION = "1.4.0";
+const APP_VERSION = "1.5.0";
 const RELEASES_PAGE_URL = "https://github.com/Fizor-drm/NuKa/releases/latest";
 
 const LICENSE_URL = "https://plamo.preferredai.jp/info/plamo-community-license-en";
@@ -958,7 +959,6 @@ function handleSourceLanguage(code: string): void {
 
 function handleTargetLanguage(code: string): void {
   state.targetLang = code;
-  reportMainTargetLang();
   renderFormChips();
   renderLanguageBar();
   maybeRetranslate();
@@ -1190,7 +1190,6 @@ async function loadSettings(): Promise<void> {
   applyTheme(state.theme);
   renderThemeButton(themeToggleEl, state.theme);
   renderAutoToggle();
-  reportMainTargetLang();
   // 用語集エディタへ復元する (空なら入力用の空行が 1 つ入る)。
   // bootstrap 側で行を足すと、復元分と空行が二重になるのでここへ統合した。
   glossaryEditor.setPairs(state.glossary);
@@ -1200,11 +1199,6 @@ async function loadSettings(): Promise<void> {
 // ---------------------------------------------------------------------------
 // フローティングウィンドウ (Phase 1)
 // ---------------------------------------------------------------------------
-
-/** メイン画面の訳先言語を Rust に知らせる (フローティングの初期訳先)。 */
-function reportMainTargetLang(): void {
-  void ipc.setMainTargetLang(state.targetLang).catch(() => undefined);
-}
 
 function renderFloatingSettings(): void {
   floatingEnabledEl.checked = state.floatingEnabled || state.floatingRecording;
@@ -2297,6 +2291,9 @@ function bindUpdateEvents(): void {
 }
 
 function bindUi(): void {
+  byId<HTMLButtonElement>("open-extension-folder").addEventListener("click", () => {
+    void ipc.openBrowserExtensionFolder().catch((error) => showAppStatus(describeError(error)));
+  });
   sourceInputEl.addEventListener("input", () => {
     renderCharCount();
     scheduleDetect();

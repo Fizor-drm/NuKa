@@ -1,0 +1,15 @@
+{
+  "name": {"message": "NuKa 網頁翻譯"},
+  "description": {"message": "使用本機上的 NuKa 翻譯目前的網頁。"},
+  "targetLanguage": {"message": "目標語言"},
+  "translate": {"message": "翻譯此頁"},
+  "restore": {"message": "顯示原文"},
+  "cancelRestore": {"message": "取消並還原原文"},
+  "unavailable": {"message": "請在一般網頁上開啟擴充功能進行翻譯。"},
+  "noText": {"message": "沒有可翻譯的文字。"},
+  "progress": {"message": "正在翻譯第 $CURRENT$ 段，共 $TOTAL$ 段…", "placeholders": {"current": {"content": "$1"}, "total": {"content": "$2"}}},
+  "complete": {"message": "翻譯完成，共 $COUNT$ 段。", "placeholders": {"count": {"content": "$1"}}},
+  "disconnected": {"message": "與 NuKa 的連線已中斷。"},
+  "connectionFailed": {"message": "無法連線到 NuKa。請啟動桌面應用程式，並在設定中檢查執行環境和模型。"},
+  "invalidResponse": {"message": "NuKa 傳回了無效的譯文（HTTP $STATUS$）。", "placeholders": {"status": {"content": "$1"}}}
+}

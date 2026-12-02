@@ -1,0 +1,15 @@
+{
+  "name": {"message": "NuKa ページ翻訳"},
+  "description": {"message": "手元の NuKa で、開いているページを翻訳します。"},
+  "targetLanguage": {"message": "翻訳先の言語"},
+  "translate": {"message": "このページを翻訳"},
+  "restore": {"message": "原文に戻す"},
+  "cancelRestore": {"message": "中止して戻す"},
+  "unavailable": {"message": "このページは翻訳できません。通常のウェブページで拡張機能を開いてください。"},
+  "noText": {"message": "翻訳できるテキストがありません。"},
+  "progress": {"message": "翻訳中… $CURRENT$ / $TOTAL$", "placeholders": {"current": {"content": "$1"}, "total": {"content": "$2"}}},
+  "complete": {"message": "$COUNT$ 件のテキストを翻訳しました。", "placeholders": {"count": {"content": "$1"}}},
+  "disconnected": {"message": "NuKa との接続が切れました。"},
+  "connectionFailed": {"message": "NuKa に接続できません。NuKa を起動し、設定でランタイムとモデルの状態を確認してください。"},
+  "invalidResponse": {"message": "NuKa から有効な訳文を受け取れませんでした（HTTP $STATUS$）。", "placeholders": {"status": {"content": "$1"}}}
+}

@@ -25,6 +25,10 @@ export const UI_LANGUAGES: ReadonlyArray<{ code: UiLanguage; label: string }> = 
 type Dict = Record<string, string>;
 
 const ja: Dict = {
+  "browser.heading": "ページ翻訳",
+  "browser.folder": "拡張機能のフォルダーを開く",
+  "browser.install": "Chrome または Edge の拡張機能管理画面で「デベロッパー モード」を有効にし、「パッケージ化されていない拡張機能を読み込む」から下のフォルダーを選んでください。",
+  "browser.usage": "NuKa を起動したまま、読みたいページでブラウザの NuKa 拡張機能を開き、訳先を選んで翻訳します。",
   "app.title": "NuKa",
   "app.brandAria": "NuKa（Powered by PLaMo 3 Translate）",
   "app.brandTitle": "Powered by PLaMo 3 Translate",
@@ -371,6 +375,10 @@ const ja: Dict = {
 };
 
 const en: Dict = {
+  "browser.heading": "Page translation",
+  "browser.folder": "Open extension folder",
+  "browser.install": "In Chrome or Edge, open Manage extensions and enable Developer mode. Choose Load unpacked and select the folder below.",
+  "browser.usage": "With NuKa running, open the NuKa extension on the page you want to read, choose a target language, and start translating.",
   "app.title": "NuKa",
   "app.brandAria": "NuKa (Powered by PLaMo 3 Translate)",
   "app.brandTitle": "Powered by PLaMo 3 Translate",
@@ -714,6 +722,10 @@ const en: Dict = {
 };
 
 const zh: Dict = {
+  "browser.heading": "网页翻译",
+  "browser.folder": "打开扩展程序文件夹",
+  "browser.install": "在 Chrome 或 Edge 的扩展程序管理页面启用开发者模式，点击「加载已解压的扩展程序」，然后选择下方的文件夹。",
+  "browser.usage": "保持 NuKa 运行，在要阅读的网页上打开 NuKa 扩展程序，选择目标语言并开始翻译。",
   "app.title": "NuKa",
   "app.brandAria": "NuKa（Powered by PLaMo 3 Translate）",
   "app.brandTitle": "Powered by PLaMo 3 Translate",

@@ -16,7 +16,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
-use crate::prompt::GlossaryPair;
+use crate::prompt::{is_supported_language, GlossaryPair};
 
 pub const MIN_CONTEXT_TOKENS: u32 = 512;
 pub const MAX_CONTEXT_TOKENS: u32 = 32768;
@@ -75,6 +75,8 @@ pub struct InstalledModel {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct FloatingWindowSettings {
+    /// フローティングウィンドウで選んだ訳先言語。
+    pub target_lang: String,
     /// グローバルショートカットでフローティングウィンドウを出すか。
     pub enabled: bool,
     /// ホットキー。Ctrl / Alt / Shift + 英数字 1 文字。
@@ -89,6 +91,7 @@ pub struct FloatingWindowSettings {
 impl Default for FloatingWindowSettings {
     fn default() -> Self {
         Self {
+            target_lang: "ja".to_string(),
             enabled: true,
             hotkey: crate::floating::DEFAULT_HOTKEY.to_string(),
             model: None,
@@ -478,6 +481,9 @@ fn validate(settings: &Settings) -> Result<(), String> {
     if !is_supported_ui_language(&settings.ui_language) {
         return Err("ui_language は ja / en / zh のいずれかで指定してください。".to_string());
     }
+    if !is_supported_language(&settings.floating_window.target_lang) {
+        return Err("フローティング翻訳の訳先言語に対応していません。".to_string());
+    }
     Ok(())
 }
 
@@ -489,6 +495,9 @@ fn sanitize(settings: &mut Settings) {
     settings.gpu_layers = settings.gpu_layers.min(MAX_GPU_LAYERS);
     if !is_supported_ui_language(&settings.ui_language) {
         settings.ui_language = UI_LANGUAGE_DEFAULT.to_string();
+    }
+    if !is_supported_language(&settings.floating_window.target_lang) {
+        settings.floating_window.target_lang = FloatingWindowSettings::default().target_lang;
     }
     settings.model_path = settings.model_path.take().and_then(normalize_optional);
     settings.server_path = settings.server_path.take().and_then(normalize_optional);
@@ -592,6 +601,41 @@ fn save(path: &Path, settings: &Settings) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn floating_target_language_survives_other_changes_and_restart() {
+        let directory = temp_dir("floating-target");
+        let path = directory.join("settings.json");
+        fs::write(
+            &path,
+            r#"{"ui_language":"en","floating_window":{"enabled":false}}"#,
+        )
+        .unwrap();
+        let store = SettingsStore::new(path.clone());
+        assert_eq!(store.get().floating_window.target_lang, "ja");
+        store
+            .update(|s| {
+                s.floating_window.target_lang = "zh-hant".into();
+                Ok(())
+            })
+            .unwrap();
+        store
+            .apply(SettingsPatch {
+                ui_language: Some("zh".into()),
+                ..Default::default()
+            })
+            .unwrap();
+        assert!(store
+            .update(|s| {
+                s.floating_window.target_lang = "auto".into();
+                Ok(())
+            })
+            .is_err());
+        let saved = SettingsStore::new(path).get();
+        assert_eq!(saved.floating_window.target_lang, "zh-hant");
+        assert!(!saved.floating_window.enabled);
+        fs::remove_dir_all(directory).unwrap();
+    }
 
     fn temp_dir(label: &str) -> PathBuf {
         let directory =
@@ -735,13 +779,15 @@ mod tests {
         let path = directory.join("settings.json");
         fs::write(
             &path,
-            r#"{"context_tokens":10,"gpu_layers":99999,"model_path":"  "}"#,
+            r#"{"context_tokens":10,"gpu_layers":99999,"model_path":"  ","floating_window":{"target_lang":"auto","enabled":false}}"#,
         )
         .unwrap();
         let settings = SettingsStore::new(path).get();
         assert_eq!(settings.context_tokens, MIN_CONTEXT_TOKENS);
         assert_eq!(settings.gpu_layers, MAX_GPU_LAYERS);
         assert!(settings.model_path.is_none());
+        assert_eq!(settings.floating_window.target_lang, "ja");
+        assert!(!settings.floating_window.enabled);
         let _ = fs::remove_dir_all(&directory);
     }
 
