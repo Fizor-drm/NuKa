@@ -132,6 +132,9 @@ let autoHideTimer: number | undefined;
 let copyLabelTimer: number | undefined;
 /** capture の世代。古い auto-hide タイマーを無効化する。 */
 let captureSeq = 0;
+let targetRevision = 0;
+let targetSave = Promise.resolve();
+let targetSaveError: string | null = null;
 const supersededJobs = new Set<number>();
 
 /** エンジンの状態。バックグラウンドから復帰した直後は starting から始まる。 */
@@ -262,11 +265,21 @@ function chooseLanguage(code: string): void {
     return;
   }
   closeLanguageList(true);
-  if (state.targetLang === code) {
+  if (state.targetLang === code && targetSaveError === null) {
     return;
   }
+  const revision = ++targetRevision;
+  targetSaveError = null;
+  // 選び直した順に保存する。古いリクエストで最後の選択を上書きしない。
+  targetSave = targetSave.then(() => ipc.setFloatingTargetLang(code)).catch((error) => {
+    if (revision === targetRevision) {
+      targetSaveError = describeError(error);
+      render();
+    }
+  });
   state.targetLang = code;
   updateLanguageUi(false);
+  render();
   if (state.sourceText !== null) {
     void translate();
   }
@@ -330,9 +343,13 @@ function render(): void {
     }
   }
 
+  if (targetSaveError !== null) {
+    const saveError = t("settings.floating.saveFailed", { detail: targetSaveError });
+    message = message === "" ? saveError : `${saveError} ${message}`;
+  }
   messageEl.textContent = message;
   messageEl.hidden = message === "";
-  messageEl.dataset["state"] = state.error !== null ? "error" : "info";
+  messageEl.dataset["state"] = state.error !== null || targetSaveError !== null ? "error" : "info";
   textEl.textContent = state.translation;
   textEl.hidden = !hasText;
   copyEl.setAttribute("aria-disabled", String(!hasText));
@@ -350,10 +367,19 @@ function relocalize(): void {
   render();
 }
 
-/** キャプチャのたびにテーマと UI 言語を取り直す (メイン画面の設定に追従)。 */
-async function refreshAppearance(): Promise<void> {
+/** キャプチャのたびに保存済みの訳先と画面の設定を取り直す。 */
+async function refreshSettings(): Promise<void> {
+  const capture = captureSeq;
+  const revision = targetRevision;
   try {
+    await targetSave;
     const settings = await ipc.getSettings();
+    if (capture !== captureSeq) return;
+    const code = settings.floating_window.target_lang;
+    if (revision === targetRevision && languageByCode(code) !== undefined) {
+      state.targetLang = code;
+      targetSaveError = null;
+    }
     if (isThemeSetting(settings.theme)) {
       applyTheme(settings.theme);
     }
@@ -536,6 +562,7 @@ function handleSuperseded(jobId: number): void {
 async function handleCapture(payload: FloatingCapturePayload): Promise<void> {
   closeGlossary(false);
   const capture = ++captureSeq;
+  const revision = targetRevision;
   window.clearTimeout(autoHideTimer);
   autoHideTimer = undefined;
   abortPending();
@@ -553,14 +580,10 @@ async function handleCapture(payload: FloatingCapturePayload): Promise<void> {
   state.error = null;
   state.progress = null;
 
-  if (languageByCode(payload.target_lang) !== undefined) {
-    state.targetLang = payload.target_lang;
-  }
   updateLanguageUi(false);
   render();
 
-  // テーマと表示言語はキャプチャのたびに取り直す。
-  await refreshAppearance();
+  await refreshSettings();
   if (capture !== captureSeq) {
     // 待っている間に閉じられた / 新しい capture が来た。翻訳は始めない。
     return;
@@ -583,7 +606,7 @@ async function handleCapture(payload: FloatingCapturePayload): Promise<void> {
 
   // エンジンが止まっていれば、Rust 側 (`ensure_ready`) が起動を待ってから訳す。
   // 待っている間の表示は `engine:status` で「起動しています」に切り替わる。
-  await translate();
+  if (revision === targetRevision) await translate();
 }
 
 function closeGlossary(restoreFocus: boolean): void {
@@ -892,7 +915,7 @@ function bindEvents(): void {
 async function bootstrap(): Promise<void> {
   buildLanguageList();
   bindEvents();
-  await refreshAppearance();
+  await refreshSettings();
   render();
 }
 

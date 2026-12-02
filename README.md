@@ -39,10 +39,13 @@
 | **モデルを選べる** | 0.8B〜31B × 量子化 14 種。設定画面からインストール・切り替え |
 | **用語集と文体** | 訳語の固定、日本語訳の「です・ます / だ・である」 |
 | **自動翻訳** | 入力が止まったらすぐ訳して、ストリーミング表示 |
+| **ページ翻訳** | Chrome / Edge で開いているページをその場で翻訳。原文にも戻せる |
+
+初回は NuKa の「設定 → ページ翻訳」から拡張機能のフォルダーを開き、ブラウザの拡張機能管理画面でデベロッパー モードを有効にして、そのフォルダーを読み込みます。以降は NuKa を起動した状態で、読みたいページのツールバーから NuKa 拡張機能を開きます。訳先を選んで「このページを翻訳」を押すと、ページ上の文章が順に置き換わります。
 
 ### インストール
 
-1. [リリース](https://github.com/Fizor-drm/NuKa/releases/latest) から `NuKa_1.4.0_x64-setup.exe` を実行 (未署名のため SmartScreen が出たら「詳細情報」→「実行」)
+1. [リリース](https://github.com/Fizor-drm/NuKa/releases/latest) から `NuKa_1.5.0_x64-setup.exe` を実行 (未署名のため SmartScreen が出たら「詳細情報」→「実行」)
 2. NuKa を起動し、設定 (歯車) から **ランタイム** をインストール — llama.cpp CUDA 12.4・約 650 MB・SHA-256 検証つき
 3. **モデル** を選んでインストール — 推奨は 0.8B Q4_K_M (約 547 MB)
 
@@ -98,10 +101,13 @@ A desktop app that translates text **entirely on your own PC**. The engine is ll
 | **Pick your model** | 0.8B–31B with several quantizations — install and switch in the settings screen |
 | **Glossary & formality** | Pin terminology, choose です・ます or だ・である style for Japanese |
 | **Auto-translate** | Starts as you stop typing, streamed as it goes |
+| **Page translation** | Translate the current Chrome or Edge page in place and switch back to the original |
+
+In NuKa, go to Settings → Page translation and open the extension folder. In Chrome or Edge, enable Developer mode in Manage extensions, choose Load unpacked, and select that folder. With NuKa running, open the extension on the page you want to read, choose a target language, and start translating.
 
 ### Install
 
-1. Run `NuKa_1.4.0_x64-setup.exe` from the [releases page](https://github.com/Fizor-drm/NuKa/releases/latest) (unsigned — if SmartScreen appears, choose "More info" → "Run anyway")
+1. Run `NuKa_1.5.0_x64-setup.exe` from the [releases page](https://github.com/Fizor-drm/NuKa/releases/latest) (unsigned — if SmartScreen appears, choose "More info" → "Run anyway")
 2. Launch NuKa, open Settings (gear) and install the **runtime** — llama.cpp CUDA 12.4, ~650 MB, SHA-256 verified
 3. Pick and install a **model** — recommended: 0.8B Q4_K_M (~547 MB)
 
@@ -155,10 +161,13 @@ Code: [MIT](LICENSE). Model weights: [PLaMo Community License](https://plamo.pre
 | **自由选择模型** | 0.8B–31B 多种量化版本,在设置界面安装与切换 |
 | **术语表与语体** | 固定术语译法,日语译文可选「です・ます」或「だ・である」语体 |
 | **自动翻译** | 停止输入后立即翻译,流式显示 |
+| **网页翻译** | 在 Chrome 或 Edge 中直接翻译当前网页，随时恢复原文 |
+
+在 NuKa 的「设置 → 网页翻译」中打开扩展程序文件夹。在 Chrome 或 Edge 的扩展程序管理页面启用开发者模式，点击「加载已解压的扩展程序」，选择该文件夹。保持 NuKa 运行，在要阅读的网页上打开扩展程序，选择目标语言并开始翻译。
 
 ### 安装
 
-1. 从[发布页](https://github.com/Fizor-drm/NuKa/releases/latest)下载并运行 `NuKa_1.4.0_x64-setup.exe`(安装包未签名,出现 SmartScreen 提示时请选择「仍要运行」)
+1. 从[发布页](https://github.com/Fizor-drm/NuKa/releases/latest)下载并运行 `NuKa_1.5.0_x64-setup.exe`(安装包未签名,出现 SmartScreen 提示时请选择「仍要运行」)
 2. 启动 NuKa,打开设置(齿轮图标),安装**运行时** —— llama.cpp CUDA 12.4,约 650 MB,带 SHA-256 校验
 3. 选择并安装**模型** —— 推荐 0.8B Q4_K_M(约 547 MB)
 

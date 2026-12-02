@@ -57,6 +57,7 @@ export interface Settings {
 
 /** フローティング翻訳ウィンドウ (Phase 1) の設定。 */
 export interface FloatingWindowSettings {
+  target_lang: string;
   enabled: boolean;
   hotkey: string;
   /**
@@ -254,7 +255,6 @@ export interface SupersededPayload {
 /** ホットキー発火時に全ウィンドウへ届く。`text: null` は選択なし。 */
 export interface FloatingCapturePayload {
   text: string | null;
-  target_lang: string;
   /**
    * この翻訳を実際に処理するエンジンの役割。解決モデルがメイン用と同一なら
    * "main" (共有)、専用モデルが別なら "floating"。
@@ -263,6 +263,7 @@ export interface FloatingCapturePayload {
 }
 
 export const ipc = {
+  openBrowserExtensionFolder: (): Promise<void> => invoke("open_browser_extension_folder"),
   getEngineStatus: (role: EngineRole = "main"): Promise<EngineStatus> =>
     invoke<EngineStatus>("get_engine_status", { role }),
   restartEngine: (): Promise<void> => invoke<void>("restart_engine"),
@@ -280,8 +281,8 @@ export const ipc = {
   setFloatingSettings: (patch: FloatingSettingsPatch): Promise<Settings> =>
     invoke<Settings>("set_floating_settings", { patch }),
   hideFloating: (): Promise<void> => invoke<void>("hide_floating"),
-  setMainTargetLang: (code: string): Promise<void> =>
-    invoke<void>("set_main_target_lang", { code }),
+  setFloatingTargetLang: (code: string): Promise<void> =>
+    invoke<void>("set_floating_target_lang", { code }),
   getCatalog: (): Promise<CatalogEntry[]> => invoke<CatalogEntry[]>("get_catalog"),
   getSetupState: (): Promise<SetupState> => invoke<SetupState>("get_setup_state"),
   installRuntime: (): Promise<void> => invoke<void>("install_runtime"),

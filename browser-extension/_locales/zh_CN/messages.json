@@ -1,0 +1,15 @@
+{
+  "name": {"message": "NuKa 网页翻译"},
+  "description": {"message": "使用本机上的 NuKa 翻译当前网页。"},
+  "targetLanguage": {"message": "目标语言"},
+  "translate": {"message": "翻译此页"},
+  "restore": {"message": "显示原文"},
+  "cancelRestore": {"message": "取消并恢复原文"},
+  "unavailable": {"message": "请在普通网页上打开扩展进行翻译。"},
+  "noText": {"message": "没有可翻译的文本。"},
+  "progress": {"message": "正在翻译第 $CURRENT$ 段，共 $TOTAL$ 段…", "placeholders": {"current": {"content": "$1"}, "total": {"content": "$2"}}},
+  "complete": {"message": "翻译完成，共 $COUNT$ 段。", "placeholders": {"count": {"content": "$1"}}},
+  "disconnected": {"message": "与 NuKa 的连接已断开。"},
+  "connectionFailed": {"message": "无法连接到 NuKa。请启动桌面应用，并在设置中检查运行环境和模型。"},
+  "invalidResponse": {"message": "NuKa 返回了无效的译文（HTTP $STATUS$）。", "placeholders": {"status": {"content": "$1"}}}
+}

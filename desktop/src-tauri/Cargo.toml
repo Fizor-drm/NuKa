@@ -1,6 +1,6 @@
 [package]
 name = "nuka"
-version = "1.4.0"
+version = "1.5.0"
 description = "NuKa desktop translation app (Powered by PLaMo 3 Translate)"
 authors = ["NuKa"]
 edition = "2021"
@@ -43,6 +43,9 @@ reqwest = { version = "0.13", default-features = false, features = [
     "native-tls",
 ] }
 futures-util = "0.3"
+http-body-util = "0.1"
+hyper = { version = "1", features = ["http1", "server"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
 sha2 = "0.10"
 whatlang = "0.18"
 regex = "1"

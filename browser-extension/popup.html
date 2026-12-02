@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title data-message="name">NuKa Page Translator</title>
+    <link rel="stylesheet" href="popup.css">
+    <script src="popup.js" defer></script>
+  </head>
+  <body>
+    <header><img src="icon32.png" alt="" width="24" height="24"><h1 data-message="name">NuKa Page Translator</h1></header>
+    <label for="language" data-message="targetLanguage">Translate into</label>
+    <select id="language"></select>
+    <div class="actions">
+      <button id="translate" disabled data-message="translate">Translate page</button>
+      <button id="restore" disabled data-message="restore">Show original</button>
+    </div>
+    <p id="status" role="status" aria-live="polite"></p>
+  </body>
+</html>

@@ -1,0 +1,15 @@
+{
+  "name": {"message": "NuKa Page Translator"},
+  "description": {"message": "Translate the current page with NuKa on your computer."},
+  "targetLanguage": {"message": "Translate into"},
+  "translate": {"message": "Translate page"},
+  "restore": {"message": "Show original"},
+  "cancelRestore": {"message": "Cancel and restore"},
+  "unavailable": {"message": "Open the extension on a regular webpage to translate it."},
+  "noText": {"message": "No text to translate."},
+  "progress": {"message": "Translating $CURRENT$ of $TOTAL$…", "placeholders": {"current": {"content": "$1"}, "total": {"content": "$2"}}},
+  "complete": {"message": "Translation complete ($COUNT$ text sections).", "placeholders": {"count": {"content": "$1"}}},
+  "disconnected": {"message": "The connection to NuKa closed."},
+  "connectionFailed": {"message": "Couldn’t connect to NuKa. Open the desktop app and check the runtime and model in Settings."},
+  "invalidResponse": {"message": "NuKa returned an invalid translation (HTTP $STATUS$).", "placeholders": {"status": {"content": "$1"}}}
+}

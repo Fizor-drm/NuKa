@@ -22,6 +22,7 @@
 //! プロセスは終了せずトレイに常駐する (`tray`)。アプリの終了はトレイメニューの
 //! 「終了」だけ。
 
+mod browser;
 pub mod catalog;
 pub mod commands;
 pub mod detect;
@@ -170,6 +171,8 @@ pub fn run() {
                 floating: FloatingState::new(),
             });
 
+            browser::start(app.handle().clone());
+
             // 非表示のフローティングウィンドウを用意し、ホットキーを登録する。
             // 登録はプラグインの都合で別スレッドに逃がしてある (setup を止めない)。
             if let Err(error) = floating::setup(app.handle()) {
@@ -212,12 +215,13 @@ pub fn run() {
             commands::get_settings,
             commands::upsert_glossary,
             commands::set_settings,
+            browser::open_browser_extension_folder,
             commands::detect_language,
             commands::translate,
             commands::cancel_translation,
             commands::set_floating_settings,
             commands::hide_floating,
-            commands::set_main_target_lang,
+            commands::set_floating_target_lang,
             commands::get_catalog,
             commands::get_setup_state,
             commands::install_runtime,
