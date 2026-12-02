@@ -3,7 +3,7 @@
   "name": "__MSG_name__",
   "description": "__MSG_description__",
   "default_locale": "en",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "minimum_chrome_version": "116",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAnJBRTWyqMhrQdjZG53hxk+8ZAKdqztGygiMds65cTOpIxbwLO4TBZcl3+lrl0lj7+9x/w8SUxrXmzFlEXhFumIw+bq+AaQcMhmwPLKdn/ZunoZy4ePrO8T3c5ThQTXUqfh0AJsg8Mmwb1EpCmqMphvpDFoJWmXcdD1CcVx+07EIeWzcZHh95Bumsx/GiWwo20G3azi4D3LjQAAPIqVhTIEPLPXraUCWTMCzbF5/znsNZ6g98/v/5m+oh7ouOQjLJmS+o1LDTBqFxD9ZuVSON/bhywsx8QrI1VoexKeXnsLk8F9KVjrIiZQYT5wqdMD9p243aql4V6WsYfiIgtfYyAwIDAQAB",
   "permissions": ["activeTab", "scripting"],
